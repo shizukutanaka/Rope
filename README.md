@@ -1,6 +1,6 @@
 # Rope
 
-**他人のアイドル GPU を、安全に、1 ドル未満で 60 秒借りる方法。**
+**他人のアイドル GPU を、安全に、60 秒で借りる方法。**
 
 EXO は同じ所有者のデバイス向け。Rope は他人のデバイス向け。
 
@@ -53,7 +53,7 @@ cargo install --path .
 rope
 ```
 
-60 秒後、他人の GPU で haiku が画面に出る。
+60 秒後、デモ用の haiku が画面に出る (現状はローカルシミュレーション)。
 
 ---
 
@@ -75,11 +75,14 @@ rope earn             # 自分の GPU を貸し出す
 | 他人 GPU | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | TEE プライバシー | ✅ | N/A | ❌ | △ | ❌ | ❌ | △ | N/A |
 | 独自トークン不要 | ✅ | N/A | ✅ | ❌AKT | ❌IO | ✅ | ✅ | N/A |
-| ジョブ中断耐性 | ✅escrow | N/A | ❌ | △ | △ | ❌ | △ | N/A |
-| 1秒単位課金 | ✅ | N/A | N/A | ❌ | ❌ | ❌ | ❌ | N/A |
 | ゼロコンフィグ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-**Rope の wedge** = 他人 GPU + GPU TEE + ecash 少額決済の交点。
+**Rope の wedge** = 他人 GPU + GPU TEE プライバシー + ゼロコンフィグ体験の交点。
+
+> **2026-12-02 の製品判断**: Rope から金銭のやり取りに関わる機能
+> (bearer token、escrow、streaming payment、mint 連携) は削除された。
+> GPU の貸し借りそのもの — 発見、信頼、TEE プライバシー、セッション —
+> がこのリポジトリの対象であり、支払い・課金・精算は対象外。
 
 > **TEE プライバシーの前提**: 「プロンプトは相手に見えません」が成立するのは
 > **attestation 検証済みの TEE 対応 GPU (NVIDIA Hopper/Blackwell 以降)** に限ります。
@@ -90,20 +93,19 @@ rope earn             # 自分の GPU を貸し出す
 
 ---
 
-## アーキテクチャ — 7 モジュール (旧 122 から -94%)
+## アーキテクチャ — 6 モジュール (旧 122 から -95%)
 
-### 4 動詞の核 (5)
+### 4 動詞の核 (4)
 - `first_run` — 60 秒 wow moment オーケストレータ
 - `pair` — mDNS + Noise XX/IK + QR フォールバック
 - `intent` — workload を 4 動詞へ翻訳する単一プリミティブ
 - `confidential` — H100/H200/Blackwell GPU TEE 配線 (LANDMINES 2 対応)
-- `ecash` — Cashu bearer token + escrow + streaming
 
 ### 共有基盤 (2)
 - `config` — 設定パス解決
 - `session` — セッション ID と暗号鍵管理
 
-これだけ。ROPE_2028 は「30 モジュール」を目標にしたが、**実際の出荷可能形は 7**。
+これだけ。ROPE_2028 は「30 モジュール」を目標にしたが、**実際の出荷可能形は 6**。
 集中の極限。
 
 ---
@@ -111,11 +113,10 @@ rope earn             # 自分の GPU を貸し出す
 ## ステータス
 
 ```
-モジュール:  7 core + 1 net  (旧 122、-93%)
-main.rs:     643 行 (旧 11,594、-94%)
-総 Rust:     12,040 行 (旧 ~75,600、-84%)
-テスト:      238 (cargo test 実通過、ローカル確認。CI は未配線 — 後述)
-版:          0.2.14
+モジュール:  6 core  (旧 122、-95%)
+main.rs:     616 行 (旧 11,594、-95%)
+テスト:      185 (cargo test 実通過、ローカル確認。CI は未配線 — 後述)
+版:          0.2.14 + 未リリース変更
 exit(1):     ロック競合・孤児セッション掃除失敗では出さない (v0.2.2 で graceful 化)。
              致命的 I/O 障害 (disk full 等) では正直に exit(1) + 原因表示。
 ```
@@ -126,7 +127,7 @@ exit(1):     ロック競合・孤児セッション掃除失敗では出さな�
 
 1. **Empathy** — Markkula 1977 — 質問しない、推測する
 2. **Focus** — 4 動詞のみ
-3. **Subtraction** — 90 モジュール削除済
+3. **Subtraction** — 90 モジュール削除済。決済機能も製品判断により削除済
 4. **Work Backwards** — 60 秒の haiku から逆算
 5. **Wow Moment** — 「他人 GPU で AI が動いた」を初回体験
 
@@ -138,16 +139,15 @@ exit(1):     ロック競合・孤児セッション掃除失敗では出さな�
 - [`CHANGELOG.md`](CHANGELOG.md) — 変更履歴 (SemVer)
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — 貢献ガイド (設計原則・品質ゲート・テスト方針)
 - [`SECURITY.md`](SECURITY.md) — 現状の暗号学的成熟度 (何が本物で何がプレースホルダか), 信頼モデル, 脆弱性報告
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 7 モジュール構造, 状態機械マップ, データフロー
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 6 モジュール構造, 状態機械マップ, データフロー
 - [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md) — 長所 / 短所 / 改善点の評価
 - [`docs/RESEARCH_IMPROVEMENTS.md`](docs/RESEARCH_IMPROVEMENTS.md) — 同種ソフト・arXiv 調査に基づく優先度バックログ (2026-06-05 時点)
 - [`docs/RESEARCH_UPDATE_2026-07.md`](docs/RESEARCH_UPDATE_2026-07.md) — 上記の1ヶ月差分アップデート (新規論文3件・Iroh 1.0 等の新規検討事項)
-- [`docs/REACHABILITY_AUDIT.md`](docs/REACHABILITY_AUDIT.md) — `#![allow(dead_code)]` 配下 161 関数の到達可能性監査 (次回削除候補 29件)
+- [`docs/REACHABILITY_AUDIT.md`](docs/REACHABILITY_AUDIT.md) — `#![allow(dead_code)]` 配下関数の到達可能性監査
 - [`docs/SURPLUS_AND_GAPS.md`](docs/SURPLUS_AND_GAPS.md) — 過剰(過去に削除/保持判断したもの)と不足(未実装・要判断)を機械可読形式で一覧化。後続の AI エージェント向け
 - [`docs/FIRST_PRINCIPLES_AUDIT.md`](docs/FIRST_PRINCIPLES_AUDIT.md) — 製品定義の公理から機能の要否を演繹した監査 (上記の帰納的一覧と対をなす)
 - [`docs/RESEARCH_UPDATE_2026-08.md`](docs/RESEARCH_UPDATE_2026-08.md) — 最新論文・技術動向 (Hollow-LLM 攻撃、推論 crate 選定、Iroh 1.0、NVIDIA CC 本番化)
 - [`docs/P2P_IMPLEMENTATION_READINESS.md`](docs/P2P_IMPLEMENTATION_READINESS.md) — 最大のギャップ (実P2P I/O) を、ネットワーク復旧後すぐ着手できる runbook として事前設計
-- [`docs/CASHU_BDHKE_IMPLEMENTATION_READINESS.md`](docs/CASHU_BDHKE_IMPLEMENTATION_READINESS.md) — Cashu 盲目署名 (BDHKE) の実装 runbook。NUT-00 公式仕様の数式を検証済み
 - [`examples/quickstart.sh`](examples/quickstart.sh) — 4 動詞クイックスタート
 - [`examples/library_usage.rs`](examples/library_usage.rs) — core/ ライブラリ使用例
 - [`.github/ci.yml.disabled`](.github/ci.yml.disabled) — CI 定義 (check / test / clippy / fmt)。

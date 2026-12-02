@@ -1,5 +1,12 @@
 # カテゴリ別 関連調査と改善点 — arXiv + GitHub
 
+
+> **2026-12-02 product-boundary note / 製品境界メモ**: Rope から金銭のやり取りに関わる
+> 機能は削除された。本文中の ecash / Cashu / escrow / streaming payment / mint /
+> sats / Lightning / 支払い・課金・精算に関する記述は、削除前の調査・設計としての
+> 履歴的情報であり、現在の実装対象でも実装 backlog でもない。新たな明示的な製品判断が
+> ない限り再導入しないこと。
+
 > 開始: 2026-06-05 / 対象: Rope v0.2.1
 > 課題: 「このプロダクトのカテゴリを 10 挙げ、各 10 件ずつ arXiv / GitHub から
 > 関連情報を集め、改善点を洗い出す」(/loop, dynamic mode で逐次拡充)

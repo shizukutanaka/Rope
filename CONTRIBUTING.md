@@ -1,6 +1,6 @@
 # Contributing to Rope
 
-Rope は「他人のアイドル GPU を、安全に、1 ドル未満で 60 秒借りる」ための
+Rope は「他人のアイドル GPU を、安全に、60 秒で借りる」ための
 Rust 製 CLI です。貢献を歓迎しますが、このプロジェクトには他と少し違う
 いくつかの明確な原則があります。最初に読んでください。
 
@@ -9,18 +9,22 @@ Rust 製 CLI です。貢献を歓迎しますが、このプロジェクトに�
 ## まず知っておくべき現状 (正直な開示)
 
 Rope は **状態機械としては完成しているが、エンドツーエンドでは動かない
-スケルトン** です。実 P2P 通信・実暗号鍵交換 (Noise)・実 BDHKE 署名・
-実 TEE attestation 検証・実 GPU 推論は **まだ配線されていません**
-(QR ペアリングの blake3 keyed-MAC だけは本物)。
+スケルトン** です。実 P2P 通信・実暗号鍵交換 (Noise)・実 TEE attestation 検証・
+実 GPU 推論は **まだ配線されていません** (QR ペアリングの blake3 keyed-MAC
+だけは本物)。
+
+2026-12-02 の製品判断により、金銭のやり取りに関わる機能 (bearer token、
+escrow、streaming payment、mint 連携) は削除されました。Rope は GPU の貸し借り、
+発見、信頼、TEE プライバシー、セッションだけを対象とします。支払い・課金・精算を
+追加する PR は受け付けません。
 
 これは隠された欠陥ではなく、意図的に文書化された現状です。詳細:
 
 - [`SECURITY.md`](SECURITY.md) — 何が本物の暗号で、何がまだプレースホルダか
 - [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md) — 長所 / 短所 / 改善点の評価
 - [`docs/SURPLUS_AND_GAPS.md`](docs/SURPLUS_AND_GAPS.md) — 過不足の機械可読な一覧
-- [`docs/P2P_IMPLEMENTATION_READINESS.md`](docs/P2P_IMPLEMENTATION_READINESS.md) /
-  [`docs/CASHU_BDHKE_IMPLEMENTATION_READINESS.md`](docs/CASHU_BDHKE_IMPLEMENTATION_READINESS.md)
-  — 次に実装すべき2大ギャップの実行手順書
+- [`docs/P2P_IMPLEMENTATION_READINESS.md`](docs/P2P_IMPLEMENTATION_READINESS.md)
+  — 次に実装すべき最大ギャップの実行手順書
 
 「実際に動く」機能を追加する PR は、対応する readiness ドキュメントを
 出発点にしてください。
@@ -53,9 +57,7 @@ CI 定義は [`.github/ci.yml.disabled`](.github/ci.yml.disabled) にありま�
 ```bash
 cargo build
 cargo test --all-targets
-cargo test --all-targets --features http
 cargo clippy --all-targets -- -D warnings
-cargo clippy --all-targets --features http -- -D warnings
 cargo fmt --all -- --check
 ```
 
@@ -63,8 +65,8 @@ cargo fmt --all -- --check
   `unsafe_code = "deny"` を crate 全体に強制しています。`clippy -D warnings`
   も必須です。
 - **`unsafe` 禁止**: 新しい `unsafe` ブロックは原則マージしません。FFI 依存を
-  伴う機能 (例: `secp256k1` C バインディング) を提案する場合は、pure Rust
-  代替 (例: `k256`) を先に検討し、Issue で理由を説明してください。
+  伴う機能を提案する場合は、pure Rust 代替を先に検討し、Issue で理由を
+  説明してください。
 - **MSRV 1.75**: `rust-version = "1.75"`。新規依存が推移的に `edition2024` を
   要求すると 1.75 でビルドが壊れます。`Cargo.toml` の上限固定パターン
   (`base64ct`/`getrandom`/`cpufeatures` のコメント参照) に倣ってください。
@@ -79,7 +81,7 @@ cargo fmt --all -- --check
 ## テスト方針
 
 - ロジックは `core/` の pure state machine に置き、単体テストを同ファイルの
-  `#[cfg(test)] mod tests` に書きます。I/O (HTTP/socket) は `net/` に分離。
+  `#[cfg(test)] mod tests` に書きます。
 - バグ修正 PR には **その回帰を捕捉するテスト** を必ず添えてください。
 - 安全性クリティカルな挙動 (例: `ConfidentialCompute` intent を非 TEE ピアへ
   ルーティングしない) は、feasible/infeasible の両方向をテストします
@@ -92,7 +94,7 @@ cargo fmt --all -- --check
 - コミットは論理単位で分割し、メッセージに「何を・なぜ」を書きます。
 - 実態を変えない doc/コメントの純追記は歓迎ですが、コードの挙動が
   変わらないことを明記してください。
-- 大きな機能 (実 P2P、実 BDHKE、検証エンジン、推論エンジン統合) は、
+- 大きな機能 (実 P2P、検証エンジン、推論エンジン統合) は、
   着手前に Issue で設計を合意してから PR にしてください。対応する
   readiness ドキュメントがある場合はそれを更新する形が理想です。
 

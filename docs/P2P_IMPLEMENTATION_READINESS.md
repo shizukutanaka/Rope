@@ -76,8 +76,8 @@ Iroh 1.0 を対抗馬として発見した。**この選択が全ての後続作
   `complete_handshake`(`pair.rs:854`) の中身を、選定したクレート
   (`snow` または Iroh 内蔵) の Noise XX ハンドシェイクAPIに接続する。
   関数シグネチャ自体は変更不要 — 内部実装のみ差し替え。
-- `Cargo.toml:32` のコメント「x25519-dalek, aes-gcm: v0.3のNoise protocol
-  実装時に復活予定」を実行する箇所。ただし `snow` 採用時は `snow` が
+- `Cargo.toml` のコメントにある通り、`x25519-dalek`/`aes-gcm` は
+  Noise 実装時の復活候補だった。ただし `snow` 採用時は `snow` が
   x25519/AEADを内包するため、これらを個別依存として追加する必要は
   無い可能性が高い (要確認)。
 - **検証**: `examples/library_usage.rs::example_pair_flow()` は既に
@@ -107,15 +107,15 @@ Iroh 1.0 を対抗馬として発見した。**この選択が全ての後続作
 
 | ファイル | 変更内容 | リスク |
 |---|---|---|
-| `Cargo.toml` | libp2p or iroh (+関連feature) を `[dependencies]` に追加。`http` feature と同様、新規 `p2p` feature でデフォルト無効にすることを推奨 (`core/` の「I/Oなしpure state machine」原則を維持するため) | 低 (追加のみ、既存依存に影響なし) |
+| `Cargo.toml` | libp2p or iroh (+関連feature) を `[dependencies]` に追加。新規 `p2p` feature でデフォルト無効にすることを推奨 (`core/` の「I/Oなしpure state machine」原則を維持するため) | 低 (追加のみ、既存依存に影響なし) |
 | `src/net/discovery.rs` (新規) | mDNS/Bluetooth/DHT 発見の実装、`pair::record_discovery` への橋渡し | 中 (新規コード) |
 | `src/net/noise.rs` (新規、`ARCHITECTURE.md` に既に記載の予定名) | Noise ハンドシェイクの実装、`pair.rs` の状態機械への橋渡し | 中 |
 | `src/core/pair.rs` | **状態機械自体は変更しない** — `begin_handshake` 等の内部で `net::noise` を呼ぶよう差し替えるのみ | 低 (公開APIシグネチャ不変) |
 | `src/main.rs::run_pair`/`run_earn` | `capability_boundary!` の早期returnを実処理に置き換え | 中 (動作が変わる箇所) |
-| `src/lib.rs` | `pub mod net;` は既存、新規サブモジュール追加のみ | 低 |
+| `src/lib.rs` | `pub mod net;` を追加し、その下に新規サブモジュールを置く | 低 |
 
 **変更しない (安心材料)**: `pair.rs` の型定義・状態遷移ロジック・
-既存テスト236件超は無傷のまま。今回のセッションで追加した
+既存テスト185件は無傷のまま。今回のセッションで追加した
 `prune_stale_discoveries`/`prune_completed_challenges` の配線
 (`main.rs:275-283,424-431`) もそのまま活きる。
 
@@ -146,7 +146,7 @@ Iroh 1.0 を対抗馬として発見した。**この選択が全ての後続作
       一連が動作する
 - [ ] 異なるLAN (NAT越え必要) 間でも同様に動作する、または Symmetric NAT
       環境での成功率を計測しドキュメント化する
-- [ ] 既存236件超のテストが全てPASSしたまま (`cargo test --all-targets`)
+- [ ] 既存185件のテストが全てPASSしたまま (`cargo test --all-targets`)
 - [ ] `cargo clippy --all-targets -- -D warnings` / `cargo fmt --all -- --check` green
 - [ ] `capability_boundary!` の表示を実態に合わせて更新
       (「working: 実mDNS発見+実Noise握手」等)

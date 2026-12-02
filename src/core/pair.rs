@@ -110,9 +110,6 @@ pub struct PeerCapabilities {
     pub gpu_model: String,
     pub vram_gb: u32,
     pub accepts_jobs: bool,
-    pub accepts_payment: bool,
-    /// BTC lightning address (オプション)
-    pub payment_address: Option<String>,
     pub protocol_version: String,
     /// TEE 対応を自己申告しているか (問⑨への応答: 自己申告のみ — 実証明は AttestationReport)
     pub tee_capable: bool,
@@ -449,8 +446,8 @@ impl CapabilityChallenge {
 /// - **compute-anchored**: difficulty 回の逐次ハッシュが実コストを課す。
 ///   Sybil ファームは ID ごとにこのコストを払わねばならず、大量生成が高価になる。
 ///
-/// 注: これは「GPU で正しい推論ができる」ことの証明ではない (それは escrow の
-/// proof_satisfies が担う)。これは「この identity は実計算コストを払った」ことの証明。
+/// 注: これは「GPU で正しい推論ができる」ことの証明ではない。
+/// これは「この identity は実計算コストを払った」ことの証明。
 /// 逐次ハッシュは検証は安価 (issuer も同じ計算) で生成はコスト相応、という非対称性を使う。
 pub fn compute_pow_answer(nonce: &str, peer_pubkey: &str, difficulty: u32) -> String {
     let mut acc = blake3::hash(format!("{nonce}:{peer_pubkey}").as_bytes());
@@ -470,7 +467,7 @@ pub fn compute_pow_answer(nonce: &str, peer_pubkey: &str, difficulty: u32) -> St
 //     コーパスのチャレンジは blake3_participation 形式 — ピアは task_spec を受け取り
 //     blake3(task_spec) を返すだけでよい。
 //     これは「alive かつ protocol に従える」ことを証明する liveness check。
-//     「実際に正しい推論ができるか」は escrow の proof_satisfies で検証する。
+//     「実際に正しい推論ができるか」は将来の検証層で検証する。
 // ============================================================================
 
 /// 組み込みベンチマークエントリ
@@ -1150,8 +1147,8 @@ impl PairManager {
     ///
     /// 設計上の seam (接合点):
     /// `record_job_outcome` は main.rs のオーケストレーター層が以下のタイミングで呼ぶ:
-    /// 1. escrow の `release_escrow` 成功後 → `success=true`
-    /// 2. escrow の deadman 期限切れ返金後 → `success=false`
+    /// 1. ジョブ正常完了後 → `success=true`
+    /// 2. 検証失敗または期限切れ後 → `success=false`
     /// 3. ジョブ途中切断後 → `success=false`
     ///
     /// I/O 未結線の現段階では呼び出し側は存在しないが、この seam を通してのみ
@@ -1196,18 +1193,12 @@ impl PairManager {
     ///
     /// 問⑨への応答: `requires_tee=true` のとき `tee_attested` が true のピアのみ選択。
     /// `tee_capable` (自己申告) と `tee_attested` (外部検証済) を明示的に分離する。
-    pub fn recommend_for_job(
-        &self,
-        min_vram_gb: u32,
-        needs_payment: bool,
-        requires_tee: bool,
-    ) -> Vec<&PairedPeer> {
+    pub fn recommend_for_job(&self, min_vram_gb: u32, requires_tee: bool) -> Vec<&PairedPeer> {
         let mut candidates: Vec<&PairedPeer> = self
             .paired
             .iter()
             .filter(|p| p.capabilities.vram_gb >= min_vram_gb)
             .filter(|p| p.capabilities.accepts_jobs)
-            .filter(|p| !needs_payment || p.capabilities.accepts_payment)
             .filter(|p| !requires_tee || p.capabilities.tee_attested)
             .collect();
 
@@ -1298,8 +1289,6 @@ mod tests {
             gpu_model: "RTX 4090".to_string(),
             vram_gb: 24,
             accepts_jobs: true,
-            accepts_payment: true,
-            payment_address: Some("bc1q...".to_string()),
             protocol_version: "rope/1.0".to_string(),
             tee_capable: false,
             tee_attested: false,
@@ -1512,7 +1501,7 @@ mod tests {
         });
 
         // requires_tee=false: no TEE filter
-        let recs = m.recommend_for_job(24, true, false);
+        let recs = m.recommend_for_job(24, false);
         assert_eq!(recs.len(), 1);
         assert_eq!(recs[0].id, "p2");
     }
@@ -1559,12 +1548,12 @@ mod tests {
         });
 
         // 問⑨: TEE 要求時は tee_attested のピアのみ
-        let tee_recs = m.recommend_for_job(24, false, true);
+        let tee_recs = m.recommend_for_job(24, true);
         assert_eq!(tee_recs.len(), 1, "tee_attested のみ選ばれる");
         assert_eq!(tee_recs[0].id, "p-attested");
 
         // 非 TEE 要求時は両方
-        let all_recs = m.recommend_for_job(24, false, false);
+        let all_recs = m.recommend_for_job(24, false);
         assert_eq!(all_recs.len(), 2, "TEE フィルタ無しは両方");
     }
 

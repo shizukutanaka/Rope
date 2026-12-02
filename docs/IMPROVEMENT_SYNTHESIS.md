@@ -1,5 +1,12 @@
 # 🔬 Improvement Synthesis — Research-Driven Enhancements for Rope v0.3
 
+
+> **2026-12-02 product-boundary note / 製品境界メモ**: Rope から金銭のやり取りに関わる
+> 機能は削除された。本文中の ecash / Cashu / escrow / streaming payment / mint /
+> sats / Lightning / 支払い・課金・精算に関する記述は、削除前の調査・設計としての
+> 履歴的情報であり、現在の実装対象でも実装 backlog でもない。新たな明示的な製品判断が
+> ない限り再導入しないこと。
+
 > **Date**: 2026-06-30  
 > **Scope**: Integration opportunities from Qiita/Zenn/GitHub research  
 > **Target**: Rope v0.3+ roadmap (post v0.2.1 patch)

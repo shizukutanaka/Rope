@@ -1,7 +1,6 @@
-//! rope — core state machine + I/O translation layer, as a library.
+//! rope — core state machine, as a library.
 //!
-//! `core/` is a pure state machine (no I/O); `net/` is the HTTP/wire-format
-//! translation layer (opt-in via the `http` feature). The `rope` binary
+//! `core/` is a pure state machine (no I/O). The `rope` binary
 //! (`src/main.rs`) is a thin CLI wrapper around these modules — everything
 //! here is also usable directly by external code or tests, without going
 //! through the CLI. See `examples/library_usage.rs` for a runnable example.
@@ -12,4 +11,3 @@
 #![allow(dead_code)]
 
 pub mod core;
-pub mod net;
