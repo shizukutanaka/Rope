@@ -521,7 +521,7 @@ pub fn cleanup() -> Result<()> {
 }
 
 // ============================================================================
-// Round 21: format symmetry — 他モジュール (confidential / ecash / pair / intent /
+// Round 21: format symmetry — 他モジュール (confidential / pair / intent /
 // first_run) はすべて format_X() を持つが session のみ非対称だった。Apple 流
 // 一貫性のために追加。新規データなし、既存 fields の表示のみ。
 // ============================================================================

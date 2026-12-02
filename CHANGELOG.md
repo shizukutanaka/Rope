@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**⚠️ この節の変更はコンパイラ未検証** (ビルド不能の制約は `[0.2.14]` から継続、
+### Removed (2026-12-02, compiler-verified in the working environment)
+
+- **決済機能を製品判断により削除** — Rope は GPU の貸し借り、発見、信頼、
+  TEE プライバシー、セッションだけを対象とし、支払い・課金・精算は対象外となった。
+  削除対象は `src/core/ecash.rs` (Cashu-shaped bearer token / escrow / streaming)、
+  `src/net/cashu_mint.rs` と `src/net/mod.rs` (mint HTTP/DTO/翻訳層)、
+  `core::sats_to_usd`、CLI `--budget`/`--rate`、`EcashManager` の load/save、
+  決済専用の `reqwest`/`tokio` optional dependency と `http` feature、および
+  `docs/CASHU_BDHKE_IMPLEMENTATION_READINESS.md`。
+  `cargo build` / `cargo test` はこの作業ツリーで検証済み。
+
+**⚠️ 以下の 2026-12-02 より前の Unreleased 項目はコンパイラ未検証** (ビルド不能の制約は `[0.2.14]` から継続、
 `docs/SURPLUS_AND_GAPS.md` §0 参照)。入念な手動レビュー (型シグネチャ・参照解決・
 clippy lint の目視確認) のみ実施。ビルド可能な環境での再検証が必須。
 

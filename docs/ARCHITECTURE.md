@@ -1,6 +1,11 @@
 # Rope アーキテクチャ
 
-*7 モジュール + 1 net レイヤ — 旧 122 モジュールから -94%*
+*6 core モジュール — 旧 122 モジュールから -95%*
+
+> **2026-12-02 更新**: 金銭のやり取りに関わる `ecash` core モジュールと
+> `net/cashu_mint` I/O 層は製品判断により削除された。Rope は GPU の貸し借り、
+> 発見、信頼、TEE プライバシー、セッションだけを対象とし、支払い・課金・精算は
+> アーキテクチャの対象外。
 
 ---
 
@@ -8,73 +13,61 @@
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  CLI (main.rs, 652 行 — lib.rs 経由で下記を利用)      │
+│  CLI (main.rs, 613 行 — lib.rs 経由で下記を利用)      │
 │                                                     │
 │  rope          → first_run (wow moment)             │
 │  rope pair     → pair + session (mDNS / QR / Noise) │
-│  rope run MODEL → intent (resolve → plan → execute) │
-│  rope earn     → pair + session + ecash (streaming)  │
+│  rope run MODEL → intent (resolve → plan)           │
+│  rope earn     → pair + session                     │
 │                                                     │
 ├─────────────────────────────────────────────────────┤
 │  core/ (pure state machine, I/O なし)               │
 │                                                     │
 │  ┌───────────┐  ┌───────────┐  ┌───────────────┐   │
 │  │ first_run │──│   pair    │──│ confidential  │   │
-│  │ (9 stage) │  │ (mDNS/QR)│  │ (TEE attest)  │   │
+│  │ (9 stage) │  │ (mDNS/QR) │  │ (TEE attest)  │   │
 │  └─────┬─────┘  └─────┬─────┘  └───────────────┘   │
 │        │              │                              │
-│  ┌─────▼─────┐  ┌─────▼─────┐  ┌───────────────┐   │
-│  │  intent   │  │  session  │  │    ecash      │   │
-│  │ (resolve) │  │ (lifecycle)│  │(Cashu+escrow) │   │
-│  └───────────┘  └───────────┘  └───────────────┘   │
+│  ┌─────▼─────┐  ┌─────▼─────┐                       │
+│  │  intent   │  │  session  │                       │
+│  │ (resolve) │  │ (lifecycle)│                       │
+│  └───────────┘  └───────────┘                       │
 │                                                     │
 │  ┌───────────────────────────────────────────────┐  │
 │  │              config (鍵, 設定, ディレクトリ)     │  │
 │  └───────────────────────────────────────────────┘  │
 │                                                     │
-├─────────────────────────────────────────────────────┤
-│  net/ (I/O 層, HTTP / wire)                         │
-│                                                     │
-│  ┌───────────────────────────────────────────────┐  │
-│  │ cashu_mint (NUT-01/04/05/06/07 + 翻訳層)     │  │
-│  └───────────────────────────────────────────────┘  │
-│  ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┐  │
-│  │ v0.3 予定: discovery.rs / noise.rs / gpu.rs  │  │
-│  └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┘  │
-│                                                     │
 └─────────────────────────────────────────────────────┘
 ```
 
+実ネットワーク I/O 層は現在未配線。v0.3 での候補は
+`discovery.rs` / `noise.rs` / `gpu.rs` など。実装手順は
+[`P2P_IMPLEMENTATION_READINESS.md`](P2P_IMPLEMENTATION_READINESS.md) を参照。
+
 ---
 
-## モジュール一覧 (7 core + 1 net)
+## モジュール一覧 (6 core)
 
 ### core/ — pure state machine
 
 | モジュール | 行数 | テスト | 責務 |
 |-----------|-----:|------:|------|
-| **config** | 715 | 15 | 鍵生成 (Ed25519), 設定, ディレクトリ管理, プロセス間ロック |
-| **pair** | 2,540 | 50 | ピア発見 (mDNS/BT/QR/DHT), Noise XX/IK 握手 (状態機械のみ、実鍵交換は v0.3), 信頼ストア, QR nonce リプレイ防止 |
-| **session** | 855 | 22 | セッション状態機械, verify code, panic stop, capability token |
-| **confidential** | 1,403 | 28 | TEE attestation (H100/H200/Blackwell), 暗号セッション, ポリシー鮮度検証 |
-| **intent** | 1,842 | 37 | Intent → ExecutionPlan 解決, 予算/遅延/プライバシー制約 |
-| **ecash** | 1,865 | 40 | Cashu NUT-00 proof, escrow (6状態), streaming (1秒単位) |
-| **first_run** | 1,108 | 19 | 60秒 wow moment (9 stage state machine) |
-
-### net/ — I/O 層
-
-| モジュール | 行数 | テスト | 責務 |
-|-----------|-----:|------:|------|
-| **cashu_mint** | 911 | 17 (http feature 有効時 23) | Cashu HTTP client (NUT-01/04/05/06/07), 翻訳層 (**未結線**: 呼び出し元ゼロ) |
+| **config** | 690 | 15 | 鍵生成 (Ed25519), 設定, ディレクトリ管理, プロセス間ロック |
+| **pair** | 2,538 | 48 | ピア発見 (mDNS/BT/QR/DHT), Noise XX/IK 握手 (状態機械のみ、実鍵交換は v0.3), 信頼ストア, QR nonce リプレイ防止 |
+| **session** | 872 | 22 | セッション状態機械, verify code, panic stop, capability token |
+| **confidential** | 1,472 | 30 | TEE attestation (H100/H200/Blackwell), 暗号セッション, ポリシー鮮度検証 |
+| **intent** | 1,835 | 37 | Intent → ExecutionPlan 解決, 遅延/プライバシー/エネルギー制約 |
+| **first_run** | 1,079 | 19 | 60秒 wow moment (9 stage state machine) |
+| **core/mod.rs** | 57 | 1 | モジュール公開と共通ユーティリティ |
 
 ### 統合層
 
 | ファイル | 行数 | テスト | 責務 |
 |---------|-----:|------:|------|
-| **lib.rs** | 15 | — | `core`/`net` を再エクスポートするライブラリクレート境界。examples/ 及び外部から `use rope::core::...` で利用可能 |
-| **main.rs** | 643 | 13 | CLI 引数解析, 4 動詞ルーティング, 統合テスト。`lib.rs` を経由して core/net を利用 |
+| **lib.rs** | 13 | — | `core` を公開するライブラリクレート境界。examples/ 及び外部から `use rope::core::...` で利用可能 |
+| **main.rs** | 613 | 13 | CLI 引数解析, 4 動詞ルーティング, 統合テスト。`lib.rs` を経由して core を利用 |
 
-合計: 11,948 行, 238 テスト (default) / 244 テスト (`--features http`) (2026-07-06 時点、v0.2.13)
+合計: 185 テスト (`cargo test`、2026-12-02 時点の作業ツリー)
 
 ---
 
@@ -84,7 +77,7 @@
 
 ```
 core/ は Foundation — 型, 状態遷移, 検証ロジック
-net/  は AppKit     — HTTP, ソケット, wire 形式
+(将来の net/ は AppKit — HTTP, ソケット, wire 形式)
 main.rs は アプリ   — CLI 引数解析, 合成, 出力
 ```
 
@@ -117,14 +110,6 @@ Initializing → EphemeralSent → ResponderIdentified → Established
   ↘ Failed / TimedOut (終端, advance 拒否)
 ```
 
-### ecash / escrow (6 state)
-
-```
-Deposited → InProgress → Released (→ アーカイブ)
-  ↘ Refunded (deadman 自動)
-  ↘ Disputed → Resolved (mint 調停)
-```
-
 ### session (5 state)
 
 ```
@@ -138,7 +123,7 @@ Idle → Waiting → Connected → Active → Terminated
 
 ```
 1. rope                    → first_run::new()
-2. 鍵確認                  → config::ensure_initialized()
+2. 鍵確認                  → config::init()
 3. ピア探索                 → pair::record_discovery()
 4. 握手                    → pair::begin_handshake() → advance × 3
 5. TEE 検証                → confidential::perform_attestation()
@@ -146,6 +131,8 @@ Idle → Waiting → Connected → Active → Terminated
 7. (demo) haiku 表示       → first_run::sample_haiku_response()
 8. 完了画面                → first_run::format_welcome_letter()
 ```
+
+実際のピア探索・鍵交換・推論実行は未配線であり、上記は状態機械レベルの流れ。
 
 ---
 
@@ -162,20 +149,16 @@ rope/
 ├── SECURITY.md         # 暗号学的成熟度の開示 (本物/プレースホルダの分離), 信頼モデル
 ├── .gitignore
 ├── src/
-│   ├── main.rs         # CLI (652 行, 4 動詞。lib.rs 経由で core/net を利用)
-│   ├── lib.rs          # ライブラリクレート境界 (pub mod core; pub mod net;)
-│   ├── core/
-│   │   ├── mod.rs
-│   │   ├── config.rs
-│   │   ├── pair.rs
-│   │   ├── session.rs
-│   │   ├── confidential.rs
-│   │   ├── intent.rs
-│   │   ├── ecash.rs
-│   │   └── first_run.rs
-│   └── net/
+│   ├── main.rs         # CLI (613 行, 4 動詞。lib.rs 経由で core を利用)
+│   ├── lib.rs          # ライブラリクレート境界 (pub mod core;)
+│   └── core/
 │       ├── mod.rs
-│       └── cashu_mint.rs
+│       ├── config.rs
+│       ├── pair.rs
+│       ├── session.rs
+│       ├── confidential.rs
+│       ├── intent.rs
+│       └── first_run.rs
 ├── docs/
 │   ├── ARCHITECTURE.md              # この文書
 │   ├── ASSESSMENT.md                # 長所/短所/改善点の評価
@@ -183,10 +166,10 @@ rope/
 │   ├── RESEARCH_UPDATE_2026-07.md   # 上記の1ヶ月差分アップデート
 │   ├── CATEGORY_RESEARCH.md         # カテゴリ別調査
 │   ├── IMPROVEMENT_SYNTHESIS.md     # v0.3 統合改善案
-│   ├── REACHABILITY_AUDIT.md        # #![allow(dead_code)] 配下161関数の到達可能性監査
+│   ├── REACHABILITY_AUDIT.md        # #![allow(dead_code)] 配下関数の到達可能性監査
 │   ├── SURPLUS_AND_GAPS.md          # 過剰/不足を機械可読形式で一覧化 (AIエージェント向け)
-│   ├── P2P_IMPLEMENTATION_READINESS.md      # 実P2P結線の実行手順書 (libp2p/Iroh比較)
-│   └── CASHU_BDHKE_IMPLEMENTATION_READINESS.md  # BDHKE実装の実行手順書 (NUT-00検証済み)
+│   ├── FIRST_PRINCIPLES_AUDIT.md    # 製品定義の公理から機能の要否を演繹した監査
+│   └── P2P_IMPLEMENTATION_READINESS.md  # 実P2P結線の実行手順書 (libp2p/Iroh比較)
 └── examples/
     ├── quickstart.sh
     └── library_usage.rs

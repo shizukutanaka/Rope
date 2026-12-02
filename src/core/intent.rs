@@ -559,15 +559,11 @@ impl IntentManager {
         }
         // 入力検証: 空モデル名を拒否
         match &intent.workload {
-            Workload::Inference { model, .. } => {
-                if model.is_empty() {
-                    anyhow::bail!("モデル名が空");
-                }
+            Workload::Inference { model, .. } if model.is_empty() => {
+                anyhow::bail!("モデル名が空");
             }
-            Workload::Train { base_model, .. } => {
-                if base_model.is_empty() {
-                    anyhow::bail!("ベースモデル名が空");
-                }
+            Workload::Train { base_model, .. } if base_model.is_empty() => {
+                anyhow::bail!("ベースモデル名が空");
             }
             _ => {}
         }
@@ -1538,8 +1534,6 @@ mod tests {
                 gpu_model: "H100".to_string(),
                 vram_gb: 80,
                 accepts_jobs: true,
-                accepts_payment: true,
-                payment_address: None,
                 protocol_version: "1.0".to_string(),
                 tee_capable: false,
                 tee_attested: false,

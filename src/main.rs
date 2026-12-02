@@ -1,4 +1,4 @@
-//! rope — 他人のアイドル GPU を、安全に、1 ドル未満で 60 秒借りる方法
+//! rope — 他人のアイドル GPU を、安全に、60 秒で借りる方法
 //!
 //! ROPE_2028 4 動詞のみ (Apple-clean):
 //!   rope            引数無し: first_run (60秒 wow moment)
@@ -12,10 +12,9 @@
 // CI は RUSTFLAGS="-D warnings" のため、dead_code を許可しないとビルドが落ちる。
 #![allow(dead_code)]
 
-// core/net は src/lib.rs (rope ライブラリクレート) が所有する。
+// core は src/lib.rs (rope ライブラリクレート) が所有する。
 // ここでは再宣言せず import するだけ — module tree の二重コンパイル
-// (テストの二重実行含む) を避けるため。net は現行 4 動詞からは未使用
-// (http 機能配下、v0.3 で結線) だが lib クレート経由で外部からは使える。
+// (テストの二重実行含む) を避けるため。
 use rope::core;
 
 use anyhow::Result;
@@ -42,19 +41,19 @@ macro_rules! capability_boundary {
     }};
 }
 
-/// 他人のアイドル GPU を、安全に、1 ドル未満で 60 秒借りる方法
+/// 他人のアイドル GPU を、安全に、60 秒で借りる方法
 #[derive(Parser)]
 #[command(name = "rope")]
 #[command(version)]
-#[command(about = "他人のアイドル GPU を、安全に、1 ドル未満で 60 秒借りる方法")]
+#[command(about = "他人のアイドル GPU を、安全に、60 秒で借りる方法")]
 #[command(after_help = "\
 例:
   rope                          初回体験 (60秒デモ)
   rope pair                     近くのピアを自動発見
   rope run                      デフォルトモデルで推論
   rope run mistral-7b -p 'こんにちは'
-  rope earn                     GPU 貸出開始 (1 sat/秒)
-  rope earn --rate 5 --max-minutes 60")]
+  rope earn                     GPU 貸出開始
+  rope earn --max-minutes 60")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Verb>,
@@ -80,10 +79,6 @@ enum Verb {
         #[arg(short, long, default_value = "Explain what Rope does in one sentence.")]
         prompt: String,
 
-        /// 最大予算 (sats、デフォルト 1000)
-        #[arg(long, default_value = "1000")]
-        budget: u64,
-
         /// プライバシー要求 (any / on-device / tee-only)
         #[arg(long, default_value = "tee-only")]
         privacy: String,
@@ -95,10 +90,6 @@ enum Verb {
 
     /// 自分の GPU を貸し出す
     Earn {
-        /// 1 秒あたりのレート (sats、デフォルト 1)
-        #[arg(long, default_value = "1")]
-        rate: u64,
-
         /// 最大稼働時間 (分)
         #[arg(long, default_value = "120")]
         max_minutes: u32,
@@ -139,11 +130,10 @@ fn run() -> Result<()> {
         Some(Verb::Run {
             model,
             prompt,
-            budget,
             privacy,
             verification,
-        }) => run_inference(&model, &prompt, budget, &privacy, &verification),
-        Some(Verb::Earn { rate, max_minutes }) => run_earn(rate, max_minutes),
+        }) => run_inference(&model, &prompt, &privacy, &verification),
+        Some(Verb::Earn { max_minutes }) => run_earn(max_minutes),
     }
 }
 
@@ -153,7 +143,6 @@ fn run() -> Result<()> {
 
 fn run_first_run() -> Result<()> {
     use core::confidential::{load_confidential, save_confidential};
-    use core::ecash::{load_ecash, save_ecash};
     use core::first_run::*;
     use core::pair::{load_pair, save_pair};
 
@@ -162,7 +151,7 @@ fn run_first_run() -> Result<()> {
         println!();
         println!("  rope pair       📡 近くのピアを発見");
         println!("  rope run MODEL  💭 推論を実行");
-        println!("  rope earn       💰 GPU を貸し出す");
+        println!("  rope earn       🖥️  GPU を貸し出す");
         return Ok(());
     }
 
@@ -173,7 +162,6 @@ fn run_first_run() -> Result<()> {
     let mut fr = FirstRun::new(&user);
     // Apple 流: 既存状態があれば引き継ぐ、なければ新規
     let mut pair = load_pair().unwrap_or_default();
-    let mut ecash = load_ecash().unwrap_or_default();
     let mut conf = load_confidential().unwrap_or_default();
 
     // Welcome: icon + message on 1 line (README の 60 秒デモと完全一致)
@@ -185,7 +173,6 @@ fn run_first_run() -> Result<()> {
 
     let mut orch = FirstRunOrchestrator {
         pair: &mut pair,
-        ecash: &mut ecash,
         confidential: &mut conf,
         first_run: &mut fr,
     };
@@ -241,7 +228,6 @@ fn run_first_run() -> Result<()> {
     // 全状態を永続化 (次の rope pair / run / earn で引き継ぐため)
     save_first_run(orch.first_run)?;
     save_pair(orch.pair)?;
-    save_ecash(orch.ecash)?;
     save_confidential(orch.confidential)?;
 
     println!();
@@ -312,14 +298,11 @@ fn run_pair(accept_mode: &str) -> Result<()> {
 fn run_inference(
     model: &str,
     prompt: &str,
-    budget_sats: u64,
     privacy_str: &str,
     verification_str: &str,
 ) -> Result<()> {
     use core::confidential::load_confidential;
-    use core::intent::{
-        load_intent, save_intent, BudgetEnforcement, Intent, Privacy, VerificationLevel, Workload,
-    };
+    use core::intent::{load_intent, save_intent, Intent, Privacy, VerificationLevel, Workload};
     use core::pair::load_pair;
 
     let privacy = match privacy_str {
@@ -349,7 +332,6 @@ fn run_inference(
         &user,
     )
     .with_verification(verification)
-    .with_budget(core::sats_to_usd(budget_sats), BudgetEnforcement::Hard)
     .with_privacy(privacy);
 
     println!("💭 Intent 構築済 ({})", core::short(&intent.id, 8));
@@ -357,7 +339,6 @@ fn run_inference(
     println!("  プロンプト: {}", truncate_str(prompt, 60));
     println!("  プライバシー: {}", intent.privacy);
     println!("  検証レベル: {}", intent.verification);
-    println!("  予算: {} sats", budget_sats);
     println!();
 
     // ROPE_2028: Intent::resolve を実行 (前は TODO だった)
@@ -401,7 +382,7 @@ fn run_inference(
 
     capability_boundary!(
         working: "Intent → ExecutionPlan 構築 (型安全な準備状態)",
-        next: "実 GPU 推論実行 (cashu_mint + Noise 結線)"
+        next: "実 GPU 推論実行 (Noise 結線)"
     );
 }
 
@@ -409,8 +390,7 @@ fn run_inference(
 // rope earn — GPU 貸出
 // ============================================================================
 
-fn run_earn(rate_sats_per_sec: u64, max_minutes: u32) -> Result<()> {
-    use core::ecash::load_ecash;
+fn run_earn(max_minutes: u32) -> Result<()> {
     use core::pair::{load_pair, save_pair, AcceptMode};
     use core::session::{Limits, Session, SessionState};
 
@@ -443,8 +423,7 @@ fn run_earn(rate_sats_per_sec: u64, max_minutes: u32) -> Result<()> {
     sess.generate_verify_code();
     sess.save()?;
 
-    println!("💰 GPU 貸出モード");
-    println!("  レート: {} sats/秒", rate_sats_per_sec);
+    println!("🖥️  GPU 貸出モード");
     println!("  最大稼働: {} 分", max_minutes);
     println!("  受付モード: {}", mgr.config.accept_mode);
     println!("  セッション ID: {}", core::short(&sess.id, 8));
@@ -453,15 +432,8 @@ fn run_earn(rate_sats_per_sec: u64, max_minutes: u32) -> Result<()> {
     }
     println!();
 
-    // ecash 残高表示 (Apple 流: 関連情報を先に見せる)
-    let ecash = load_ecash()?;
-    if ecash.wallet.total_sats > 0 {
-        println!("  💳 ウォレット残高: {} sats", ecash.wallet.total_sats);
-        println!();
-    }
-
     capability_boundary!(
-        working: "Session::Waiting 状態 + verify code + ecash 残高",
+        working: "Session::Waiting 状態 + verify code",
         next: "実 GPU 貸出ループ (mDNS リスナ + Noise 受信)"
     );
 }
@@ -561,13 +533,11 @@ mod tests {
             Some(Verb::Run {
                 model,
                 prompt,
-                budget,
                 privacy,
                 verification,
             }) => {
                 assert_eq!(model, "llama-3.2-1b-instruct");
                 assert!(!prompt.is_empty());
-                assert_eq!(budget, 1000);
                 assert_eq!(privacy, "tee-only");
                 assert_eq!(verification, "none");
             }
@@ -583,8 +553,6 @@ mod tests {
             "mistral-7b",
             "-p",
             "Say hello",
-            "--budget",
-            "500",
             "--privacy",
             "any",
             "--verification",
@@ -595,13 +563,11 @@ mod tests {
             Some(Verb::Run {
                 model,
                 prompt,
-                budget,
                 privacy,
                 verification,
             }) => {
                 assert_eq!(model, "mistral-7b");
                 assert_eq!(prompt, "Say hello");
-                assert_eq!(budget, 500);
                 assert_eq!(privacy, "any");
                 assert_eq!(verification, "attested");
             }
@@ -613,8 +579,7 @@ mod tests {
     fn test_cli_earn_defaults() {
         let cli = Cli::try_parse_from(["rope", "earn"]).unwrap();
         match cli.command {
-            Some(Verb::Earn { rate, max_minutes }) => {
-                assert_eq!(rate, 1);
+            Some(Verb::Earn { max_minutes }) => {
                 assert_eq!(max_minutes, 120);
             }
             _ => panic!("Expected Earn"),
@@ -623,11 +588,9 @@ mod tests {
 
     #[test]
     fn test_cli_earn_custom() {
-        let cli =
-            Cli::try_parse_from(["rope", "earn", "--rate", "5", "--max-minutes", "30"]).unwrap();
+        let cli = Cli::try_parse_from(["rope", "earn", "--max-minutes", "30"]).unwrap();
         match cli.command {
-            Some(Verb::Earn { rate, max_minutes }) => {
-                assert_eq!(rate, 5);
+            Some(Verb::Earn { max_minutes }) => {
                 assert_eq!(max_minutes, 30);
             }
             _ => panic!("Expected Earn"),

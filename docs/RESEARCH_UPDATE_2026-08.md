@@ -1,5 +1,12 @@
 # リサーチ更新 (2026-08) — 第一原理監査が示した優先順位に沿った調査
 
+
+> **2026-12-02 product-boundary note / 製品境界メモ**: Rope から金銭のやり取りに関わる
+> 機能は削除された。本文中の ecash / Cashu / escrow / streaming payment / mint /
+> sats / Lightning / 支払い・課金・精算に関する記述は、削除前の調査・設計としての
+> 履歴的情報であり、現在の実装対象でも実装 backlog でもない。新たな明示的な製品判断が
+> ない限り再導入しないこと。
+
 > 調査日: 2026-08-08 (WebSearch/WebFetch 実施)。
 > 前回調査: `RESEARCH_UPDATE_2026-07.md` (2026-07-10)。約1ヶ月の差分。
 >

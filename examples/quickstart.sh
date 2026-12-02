@@ -20,8 +20,7 @@ rope pair
 # 3. 推論実行 (ピアの GPU を借りて推論)
 rope run llama-3.2-1b-instruct \
     --prompt "Explain GPU sharing in one sentence." \
-    --privacy tee-only \
-    --budget 100
+    --privacy tee-only
 
-# 4. GPU 貸し出し (1 sat/秒、最大 60 分)
-rope earn --rate 1 --max-minutes 60
+# 4. GPU 貸し出し (最大 60 分)
+rope earn --max-minutes 60

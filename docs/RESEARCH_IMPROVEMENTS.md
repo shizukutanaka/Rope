@@ -1,5 +1,12 @@
 # 改善点の洗い出し — 同種ソフト + arXiv 調査
 
+
+> **2026-12-02 product-boundary note / 製品境界メモ**: Rope から金銭のやり取りに関わる
+> 機能は削除された。本文中の ecash / Cashu / escrow / streaming payment / mint /
+> sats / Lightning / 支払い・課金・精算に関する記述は、削除前の調査・設計としての
+> 履歴的情報であり、現在の実装対象でも実装 backlog でもない。新たな明示的な製品判断が
+> ない限り再導入しないこと。
+
 > 調査日: 2026-06-05 / 対象: Rope v0.2.1 (7 core + 1 net モジュール)
 > 目的: 同種ソフト (EXO / Petals / Akash / io.net / Vast.ai / RunPod / Gensyn /
 > Prime Intellect / Parallax 等) と arXiv 論文を参照し、Rope の改善点を列挙する。

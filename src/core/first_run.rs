@@ -33,8 +33,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::confidential::{ConfidentialManager, SecurityLevel, TeeType};
-use super::ecash::EcashManager;
-use super::intent::{BudgetEnforcement, Intent, Privacy, Workload};
+use super::intent::{Intent, Privacy, Workload};
 use super::pair::{DiscoveryMethod, PairManager};
 
 /// First-run オーケストレータ
@@ -170,8 +169,6 @@ pub struct FirstRunConfig {
     /// デモ用候補レスポンス群 (実推論前のプレースホルダ)
     /// 実 GPU 推論が結線されるまで、ここから sample されて表示される
     pub demo_haiku_responses: Vec<String>,
-    /// 既定予算 (Cashu sats)
-    pub demo_budget_sats: u64,
     /// 完了とみなす最大時間 (秒)
     pub wow_target_seconds: u32,
 }
@@ -194,7 +191,6 @@ impl Default for FirstRunConfig {
                 "Fan spin in another room,\nMy haiku borrows their power,\nRope ties us briefly.".to_string(),
                 "Across the ocean,\nA card I will never see\nDraws my prompt from sleep.".to_string(),
             ],
-            demo_budget_sats: 100, // 1 サトシ未満の haiku = 約 $0.0005
             wow_target_seconds: 60,
         }
     }
@@ -297,12 +293,11 @@ pub struct TimelineEntry {
 
 /// オーケストレーション — 既存モジュール合成
 ///
-/// 本関数は既存 `PairManager` / `EcashManager` / `IntentManager` /
+/// 本関数は既存 `PairManager` / `IntentManager` /
 /// `ConfidentialManager` を呼び分けるだけ。新抽象ゼロ。
 /// Apple 的に「機能の追加なし、合成の追加」。
 pub struct FirstRunOrchestrator<'a> {
     pub pair: &'a mut PairManager,
-    pub ecash: &'a mut EcashManager,
     pub confidential: &'a mut ConfidentialManager,
     pub first_run: &'a mut FirstRun,
 }
@@ -501,10 +496,6 @@ impl<'a> FirstRunOrchestrator<'a> {
                 max_output_tokens: 30, // haiku は短い
             },
             &self.first_run.user_display_name,
-        )
-        .with_budget(
-            super::sats_to_usd(cfg.demo_budget_sats), // sats → USD 概算
-            BudgetEnforcement::Hard,
         )
         .with_privacy(Privacy::ConfidentialCompute);
 
@@ -768,7 +759,6 @@ mod tests {
     fn test_happy_path_orchestration() {
         let mut fr = FirstRun::new("alice");
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
 
         // H100 = TEE 対応、本番条件
@@ -783,8 +773,6 @@ mod tests {
                 gpu_model: "NVIDIA H100".to_string(),
                 vram_gb: 80,
                 accepts_jobs: true,
-                accepts_payment: true,
-                payment_address: None,
                 protocol_version: "rope/1.0".to_string(),
                 tee_capable: true,
                 tee_attested: false, // first_run demo: 未実証。実 NRAS 通過後に true
@@ -798,7 +786,6 @@ mod tests {
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -830,12 +817,10 @@ mod tests {
         let mut fr = FirstRun::new("alice");
         fr.config.fallback_to_local_if_no_peer = true;
         let mut pair = PairManager::default(); // 空
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -852,12 +837,10 @@ mod tests {
         let mut fr = FirstRun::new("alice");
         fr.config.fallback_to_local_if_no_peer = false;
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -873,11 +856,9 @@ mod tests {
     fn test_stage_transition_enforces_order() {
         let mut fr = FirstRun::new("alice");
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -890,7 +871,6 @@ mod tests {
     fn test_attest_rejects_non_tee_gpu() {
         let mut fr = FirstRun::new("alice");
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
 
         // RTX 4090 = 民生 GPU、TEE 非対応
@@ -905,8 +885,6 @@ mod tests {
                 gpu_model: "RTX 4090".to_string(),
                 vram_gb: 24,
                 accepts_jobs: true,
-                accepts_payment: true,
-                payment_address: None,
                 protocol_version: "rope/1.0".to_string(),
                 tee_capable: false, // RTX 4090 は CC 非対応 (Hopper/Blackwell 以外)
                 tee_attested: false,
@@ -920,7 +898,6 @@ mod tests {
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -939,12 +916,10 @@ mod tests {
         let mut fr = FirstRun::new("alice");
         fr.config.fallback_to_local_if_no_peer = true;
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -1052,13 +1027,11 @@ mod tests {
     fn test_intent_built_with_tee_privacy() {
         let mut fr = FirstRun::new("alice");
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
         fr.config.fallback_to_local_if_no_peer = true;
 
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
@@ -1082,11 +1055,9 @@ mod tests {
     fn test_abort_records_reason() {
         let mut fr = FirstRun::new("alice");
         let mut pair = PairManager::default();
-        let mut ecash = EcashManager::default();
         let mut conf = ConfidentialManager::default();
         let mut orch = FirstRunOrchestrator {
             pair: &mut pair,
-            ecash: &mut ecash,
             confidential: &mut conf,
             first_run: &mut fr,
         };
